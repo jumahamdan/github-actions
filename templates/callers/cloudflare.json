@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "repository": "example/product",
+  "workflows": [
+    {
+      "recipe": "ci"
+    },
+    {
+      "recipe": "promotion-checks"
+    },
+    {
+      "recipe": "candidate-build"
+    },
+    {
+      "recipe": "web-delivery",
+      "provider": "cloudflare",
+      "health": true
+    },
+    {
+      "recipe": "web-delivery",
+      "provider": "cloudflare",
+      "filename": "release.yml",
+      "branch": "main",
+      "environment": "production",
+      "delivery_config": ".ci/deploy-production.json",
+      "health": true
+    }
+  ]
+}

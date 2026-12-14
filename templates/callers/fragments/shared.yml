@@ -31,6 +31,15 @@ provider-with:
   python-tools: '@@PYTHON_TOOLS@@'
   tool-bundles: '@@TOOL_BUNDLES@@'
 provider-condition: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/@@BRANCH@@' }}
+health:
+  if:
+    $ref: shared.provider-condition
+  needs:
+  - delivery
+  uses: jumahamdan/github-actions/.github/workflows/v2-health.yml@@@LIBRARY_SHA@@
+  with:
+    config: '@@HEALTH_CONFIG@@'
+    artifact-name: health
 manual-concurrency:
   group: delivery-@@ENVIRONMENT@@-${{ github.repository }}
   cancel-in-progress: false

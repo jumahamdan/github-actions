@@ -16,5 +16,7 @@ concurrency:
 jobs:
   delivery:
     $ref: providers.@@PROVIDER@@
+  health:
+    $ref: shared.health
   required:
     $ref: shared.gate

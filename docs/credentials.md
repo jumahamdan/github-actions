@@ -12,7 +12,7 @@ Reuse existing project secrets. This library creates no provider account or API 
 | Android signing | Upload certificate fingerprint, key alias | Existing keystore and passwords |
 | Sentry | Organization, project, release, environment | Project-scoped `SENTRY_AUTH_TOKEN` |
 | Crashlytics | Firebase app ID, symbol type, pinned tool | Google federation plus retained native/Gradle configuration |
-| Cloudflare | Account, Worker, environment | Scoped `CLOUDFLARE_API_TOKEN` |
+| Cloudflare | Account, Worker, environment | `CLOUDFLARE_API_TOKEN` stored as a secret in each product repository; the library holds none. Use an API token limited to that product's Cloudflare account with Workers edit permission, never the global API key (the adapter passes only `CLOUDFLARE_API_TOKEN`) |
 | Vercel / Netlify | Organization/project/site ID, target | `VERCEL_TOKEN` / `NETLIFY_AUTH_TOKEN` |
 | Docker registry | Registry, repository, digest | Read/write role for publication; separate read-only server role |
 | SSH / Hetzner | Host, user, deployment directory | Existing SSH key and independently verified known-hosts file |

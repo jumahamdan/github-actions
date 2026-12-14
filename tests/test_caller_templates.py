@@ -35,7 +35,7 @@ class CallerTemplateTests(unittest.TestCase):
     def test_all_recipes_and_provider_variants_match_reusable_contracts(self):
         report = CALLERS.check_sources()
         self.assertEqual(report['recipes'], 10)
-        self.assertGreaterEqual(report['rendered_variants'], 18)
+        self.assertGreaterEqual(report['rendered_variants'], 20)
 
     def test_ci_checks_only_feature_prs_and_has_no_provider_credentials(self):
         workflow, files = rendered('ci')
@@ -112,6 +112,40 @@ class CallerTemplateTests(unittest.TestCase):
                 for selector in ('artifact-run-id', 'artifact-run-attempt', 'artifact-run-head-sha', 'artifact-source-sha', 'artifact-identity', 'artifact-input-name'):
                     self.assertIn('fromJSON(inputs.candidate)', job['with'][selector])
                 self.assertFalse(workflow['concurrency']['cancel-in-progress'])
+
+    def test_deployed_health_check_is_off_by_default_and_changes_nothing_else(self):
+        for provider in CALLERS.PROVIDER:
+            workflow, files = rendered('web-delivery', provider=provider)
+            self.assertEqual(set(workflow['jobs']), {'delivery', 'required'})
+            self.assertEqual(workflow['jobs']['required']['needs'], ['delivery'])
+            self.assertEqual(json.loads(files['.ci/callers/staging-required.json'])['checks'], {'delivery': True})
+        workflow, _ = rendered('web-delivery', health=False)
+        self.assertNotIn('health', workflow['jobs'])
+
+    def test_enabled_health_check_follows_delivery_and_joins_the_required_gate(self):
+        for branch, environment, filename in [('staging', 'staging', 'staging.yml'), ('main', 'production', 'release.yml')]:
+            workflow, files = rendered('web-delivery', provider='cloudflare', branch=branch, environment=environment,
+                                       filename=filename, health=True)
+            self.assertEqual(list(workflow['jobs']), ['delivery', 'health', 'required'])
+            health = workflow['jobs']['health']
+            self.assertEqual(health['needs'], ['delivery'])
+            self.assertEqual(health['if'], workflow['jobs']['delivery']['if'])
+            self.assertEqual(health['uses'], 'jumahamdan/github-actions/.github/workflows/v2-health.yml@' + SHA)
+            self.assertEqual(health['with'], {'config': '.ci/health-' + environment + '.json', 'artifact-name': 'health'})
+            self.assertNotIn('secrets', health)
+            gate = workflow['jobs']['required']
+            self.assertEqual(set(gate['needs']), {'delivery', 'health'})
+            self.assertEqual(json.loads(files[gate['with']['config']])['checks'], {'delivery': True, 'health': True})
+        workflow, _ = rendered('web-delivery', provider='cloudflare', health=True, health_config='.ci/live-check.json')
+        self.assertEqual(workflow['jobs']['health']['with']['config'], '.ci/live-check.json')
+
+    def test_health_options_are_strict(self):
+        for change in ({'health': 'true'}, {'health': 1}, {'health': None}, {'health': True, 'health_config': '../x.json'},
+                       {'health': True, 'health_config': '${{ secrets.KEY }}'}, {'health': True, 'health_config': '/etc/x.json'}):
+            with self.subTest(change=change), self.assertRaises(CALLERS.Error):
+                rendered('web-delivery', provider='cloudflare', **change)
+        with self.assertRaises(CALLERS.Error):
+            rendered('ci', health=True)
 
     def test_only_selected_hosting_provider_secret_is_exposed(self):
         expected = {'aws': set(), 'firebase': set(), 'cloudflare': {'CLOUDFLARE_API_TOKEN'},

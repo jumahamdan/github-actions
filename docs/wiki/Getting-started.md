@@ -7,7 +7,7 @@ Adopt one product at a time. Keep its current working pipeline while the selecte
 1. Inventory the existing CI, build output, hosting/store targets and release process.
 2. Select the relevant [product caller starters](../../templates/callers/README.md).
 3. Pin the shared workflows to a reviewed full commit and supply the actual product configuration.
-4. Run the selected checks and verify a real staging candidate before enabling delivery.
+4. Run the selected checks and verify a real staging candidate before enabling delivery. Web delivery can add a deployed-health check with `health: true`; the [Cloudflare starter](../../templates/callers/cloudflare.json) shows staging and release with it enabled.
 5. Keep production promotion as the product owner’s deliberate decision.
 
 The templates do not create accounts, signing identities or secrets. Use the project’s existing credentials and pass only the named credentials needed by each job. Keep existing Sentry monitoring enabled where it is used. Apple compilation and signing stay in Xcode Cloud or an explicitly authorized Mac lane; there is no GitHub macOS runner.
