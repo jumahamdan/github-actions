@@ -42,7 +42,8 @@ OPTIONS = {
                          'quality_artifact_prefix', 'quality_producer_job', 'quality_branches'},
     'candidate-build': {'profile', 'quality_config', 'candidate_config'},
     'container-build': {'container_build_config', 'candidate_config'},
-    'web-delivery': {'provider', 'branch', 'environment', 'delivery_config', 'producer_workflow'},
+    'web-delivery': {'provider', 'branch', 'environment', 'delivery_config', 'producer_workflow', 'health',
+                     'health_config'},
     'container-delivery': {'branch', 'environment', 'delivery_config', 'producer_workflow'},
     'android-staging': {'profile', 'quality_config', 'build_candidate_config', 'candidate_config',
                         'android_credentials_config', 'android_verify_config', 'store_config'},
@@ -64,7 +65,7 @@ DEFAULTS = {
                         'candidate_config': '.ci/candidate-container.json'},
     'web-delivery': {'filename': 'staging.yml', 'provider': 'aws', 'branch': 'staging',
                      'environment': 'staging', 'delivery_config': '.ci/deploy-staging.json',
-                     'producer_workflow': '.github/workflows/build-candidate.yml'},
+                     'producer_workflow': '.github/workflows/build-candidate.yml', 'health': False},
     'container-delivery': {'filename': 'staging.yml', 'branch': 'staging', 'environment': 'staging',
                            'delivery_config': '.ci/container-deploy.json',
                            'producer_workflow': '.github/workflows/build-candidate.yml'},
@@ -129,7 +130,7 @@ def options(raw):
         raise Error('Unknown or duplicate built-in tool bundle')
     if 'profile' in value and (not isinstance(value['profile'], str) or value['profile'] not in PROFILE):
         raise Error('Unknown language profile')
-    for key in ('security', 'docs', 'mock_ai'):
+    for key in ('security', 'docs', 'mock_ai', 'health'):
         if key in value and type(value[key]) is not bool:
             raise Error(key + ' must be an explicit boolean')
     if 'provider' in value and (not isinstance(value['provider'], str) or value['provider'] not in PROVIDER):
@@ -158,6 +159,8 @@ def options(raw):
         raise Error('Delivery branch must be staging or main')
     if value['environment'] != {'staging': 'staging', 'main': 'production'}[value['branch']]:
         raise Error('Starter branch/environment pair must be staging/staging or main/production')
+    if recipe == 'web-delivery' and 'health_config' not in value:
+        value['health_config'] = '.ci/health-' + value['environment'] + '.json'
     return value
 
 
@@ -310,6 +313,8 @@ def render(config, revision, *, source=SOURCE, library=ROOT):
             for option, job in [('security', 'security'), ('docs', 'docs'), ('mock_ai', 'mock-ai')]:
                 if not settings[option]:
                     del expanded['jobs'][job]
+        if recipe == 'web-delivery' and not settings['health']:
+            del expanded['jobs']['health']
         if recipe == 'mobile-release' and settings['platform'] == 'apple':
             expanded['jobs']['distribute']['secrets'] = {'ASC_PRIVATE_KEY_BASE64': '${{ secrets.ASC_PRIVATE_KEY_BASE64 }}'}
         workflow = substitute(expanded, values)
@@ -343,6 +348,9 @@ def check_sources(*, actionlint=False):
     cases = [{'recipe': name} for name in sorted(RECIPES)]
     cases += [{'recipe': 'web-delivery', 'provider': provider, 'filename': 'release.yml', 'branch': 'main',
                'environment': 'production'} for provider in sorted(PROVIDER)]
+    cases += [{'recipe': 'web-delivery', 'provider': 'cloudflare', 'health': True},
+              {'recipe': 'web-delivery', 'provider': 'cloudflare', 'filename': 'release.yml', 'branch': 'main',
+               'environment': 'production', 'health': True}]
     cases += [{'recipe': 'mobile-release', 'platform': 'android'},
               {'recipe': 'container-delivery', 'branch': 'main', 'environment': 'production'},
               {'recipe': 'ci', 'security': False, 'docs': False, 'mock_ai': True, 'profile': 'shell'}]

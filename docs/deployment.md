@@ -48,7 +48,30 @@ Rules require release-to-source mappings (`cloud.firestore` or named database, a
 
 ## Cloudflare, Vercel, and Netlify
 
-The [Cloudflare/OpenNext example](../examples/deploy-cloudflare-opennext.json) deploys the already built worker entrypoint with `--no-bundle`, with a bound `artifact_directory` containing its imported modules. Configured static assets must also be selected inputs. Explicit Wrangler environment/account/worker values must agree. Custom Wrangler build commands are rejected. Build OpenNext and any Worker bundle in the validated build job. Authenticated `promote` selects an existing version from the prior deployment receipt and deploys it at 100%; both operations verify the active deployment's version identity. That version must belong to the same account and worker. Separate staging/production workers require a deployment of the retained bytes to the other worker. Changes to bindings/migrations remain visible provider configuration and need normal review.
+The [Cloudflare/OpenNext example](../examples/deploy-cloudflare-opennext.json) deploys one self-contained, already bundled Worker file with `--no-bundle`. Explicit Wrangler environment/account/worker values must agree, and custom Wrangler `build.command` values are rejected. `settings.wrangler_environment` is required and must exist under `env` in the Wrangler configuration, so staging and production must both be named Wrangler environments; a top-level-only production configuration is refused.
+
+Do not point `entrypoint` at `.open-next/worker.js`. That file is a small stub that imports `./cloudflare/*.js`, `./middleware/handler.mjs` and `./server-functions/default/handler.mjs`. `--no-bundle` does not follow those imports, so only the stub would be uploaded and the Worker would be broken. Bundle once, in the validated build job, using the staging Wrangler environment:
+
+```sh
+opennextjs-cloudflare build
+wrangler deploy --dry-run --outdir .worker-bundle --env staging
+```
+
+The dry run uploads nothing. It writes one self-contained `.worker-bundle/worker.js` (with its source map and a README), including any Durable Object classes exported by a custom `main`. Set `artifact_directory` to `.worker-bundle` and `entrypoint` to `.worker-bundle/worker.js`. List in `inputs` the Wrangler configuration, `.worker-bundle`, and the static assets directory named by the configuration's `assets.directory` (`.open-next/assets` for OpenNext); the configured assets directory must be among the selected inputs. Build-time values baked into the bundle, such as Wrangler `define`, are fixed when the bundle is created, so they must not differ between staging and production if the same retained bytes are deployed to both.
+
+The deployed version is read from the `Current Version ID:` line that Wrangler prints, so the pinned Wrangler `version` in the configuration matters; change it only after confirming that output. Only `CLOUDFLARE_API_TOKEN` is passed to Wrangler. R2 is only a binding in the product's own Wrangler configuration; the adapter performs no R2 object operations. Changes to bindings/migrations remain visible provider configuration and need normal review.
+
+Authenticated `promote` selects an existing version from the prior deployment receipt and deploys it at 100%; both operations verify the active deployment's version identity. That version must belong to the same account and worker, so `promote` is the rollback path inside one Worker. It does not move a build from a staging Worker to a separate production Worker; that is a second `deploy` of the same retained candidate files using a production deploy configuration (see below).
+
+### Cloudflare: staging, check, production
+
+1. Build one candidate on `staging`: OpenNext build, `wrangler deploy --dry-run --outdir .worker-bundle --env staging`, then retain it through the candidate configuration.
+2. Deploy it to the staging Worker with [`deploy-cloudflare-opennext.json`](../examples/deploy-cloudflare-opennext.json).
+3. Check the deployed staging site with a [health configuration](../examples/deploy-health.json). The `web-delivery` caller adds this as a `health` job when `health: true` (default config `.ci/health-staging.json`).
+4. On `main`, release the same retained candidate to the production Worker with [`deploy-cloudflare-production.json`](../examples/deploy-cloudflare-production.json) (production Wrangler environment and Worker), then check the live site (default `.ci/health-production.json`).
+5. To roll back, run `promote` with [`deploy-cloudflare-promote.json`](../examples/deploy-cloudflare-promote.json) against an earlier verified version in the same Worker.
+
+The release is a manual decision by the product owner. It is not mechanically bound to the staging health receipt: a green staging check informs that decision but does not authorize or trigger it. The [Cloudflare caller selection](../templates/callers/cloudflare.json) renders this staging and release pair.
 
 The [Vercel example](../examples/deploy-vercel-prebuilt.json) uses `.vercel/output` produced by the pinned project build and `--prebuilt --archive=tgz`. Preserve the Build Output API files, project linkage and intended build environment together. `build_mode: source` instead requires `allow_rebuild: true` and records `provider_rebuild`. Authenticated `promote` obtains the immutable deployment URL and ID from the prior successful receipt, checks the same organization/project, and only targets production. Deployment identity is checked through Vercel's authenticated v13 deployment API before and after promotion; no unsupported `inspect --json` flag is assumed. READY and the exact recorded ID are mandatory. Provider previews/protection and custom environment policy remain project configuration.
 

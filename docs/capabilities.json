@@ -1864,7 +1864,7 @@
         "health"
       ],
       "example": "examples/deploy-cloudflare-opennext.json",
-      "adoption": "Configure and verify the actual product account, targets and recovery procedure during adoption.",
+      "adoption": "Configure and verify the actual product account, targets and recovery procedure during adoption. Deploy the bundled Worker file (see the production example); R2 is only a product-configured binding.",
       "tests": [
         {
           "file": "tests/test_deploy.py",
@@ -3025,7 +3025,10 @@
             "test_ci_checks_only_feature_prs_and_has_no_provider_credentials",
             "test_cli_writes_deterministic_files_and_never_overwrites_existing_work",
             "test_container_build_uses_native_adapter_and_retains_exact_candidate",
+            "test_deployed_health_check_is_off_by_default_and_changes_nothing_else",
             "test_enabled_checks_have_an_always_reported_complete_required_policy",
+            "test_enabled_health_check_follows_delivery_and_joins_the_required_gate",
+            "test_health_options_are_strict",
             "test_missing_repository_duplicate_output_and_duplicate_json_keys_fail",
             "test_only_selected_hosting_provider_secret_is_exposed",
             "test_production_store_recipe_requires_main_and_selected_platform_identity",

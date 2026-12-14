@@ -8,7 +8,8 @@
   ],
   "inputs": [
     "wrangler.jsonc",
-    ".open-next"
+    ".worker-bundle",
+    ".open-next/assets"
   ],
   "tools": {
     "wrangler": {
@@ -23,8 +24,8 @@
     "worker": "example-staging",
     "config": "wrangler.jsonc",
     "wrangler_environment": "staging",
-    "artifact_directory": ".open-next",
-    "entrypoint": ".open-next/worker.js"
+    "artifact_directory": ".worker-bundle",
+    "entrypoint": ".worker-bundle/worker.js"
   },
   "receipt": ".ci-results/deployment.json",
   "timeout": 1800
