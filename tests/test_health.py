@@ -19,7 +19,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/redirect':
             self.send_response(302); self.send_header('Location', '/ready'); self.end_headers(); return
         self.send_response(200 if self.path == '/ready' else 503)
-        self.send_header('Content-Type', 'application/json'); self.send_header('X-Release', 'fixture-v1'); self.end_headers()
+        self.send_header('Content-Type', 'application/json'); self.send_header('X-Release', 'fixture-v1'); self.send_header('X-Seen-Agent', self.headers.get('User-Agent', '')); self.end_headers()
         self.wfile.write(b'{"ready":true,"build":{"id":"fixture-v1"}}')
     def log_message(self, *args): pass
 
@@ -42,6 +42,9 @@ class HealthTests(unittest.TestCase):
         result = health.execute(self.config, self.root)
         self.assertEqual(result['status'], 'passed'); self.assertEqual(result['checks'][0]['status_code'], 200)
         self.assertNotIn('fixture-v1', (self.root / 'health.json').read_text())
+    def test_http_probe_identifies_itself_instead_of_the_urllib_default(self):
+        self.check['headers'] = {'x-seen-agent': 'shared-ci-health/1'}
+        self.assertEqual(health.execute(self.config, self.root)['status'], 'passed')
     def test_status_body_header_json_redirect_and_size_fail(self):
         changes = [{'url': self.url + '/broken'}, {'url': self.url + '/redirect'}, {'body_contains': ['missing']}, {'headers': {'x-release': 'wrong'}}, {'json_equals': [{'path': ['missing'], 'value': True}]}, {'max_bytes': 4}]
         for change in changes:
