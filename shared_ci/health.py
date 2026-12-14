@@ -22,6 +22,11 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from .common import PipelineError, atomic_json, confined_path, load_json, strict_keys, trusted_context
 
 
+# urllib's default "Python-urllib/x.y" agent is rejected by common edge protection
+# (Cloudflare Browser Integrity Check answers 403, error 1010), so probes identify themselves.
+USER_AGENT = "shared-ci-health/1"
+
+
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
@@ -62,7 +67,7 @@ def _http(check, timeout):
     expected_status = check.get("status", [200])
     if not isinstance(expected_status, list) or not expected_status or any(type(n) is not int or not 100 <= n <= 599 for n in expected_status):
         raise PipelineError("invalid expected HTTP status list")
-    request_headers = {}
+    request_headers = {"User-Agent": USER_AGENT}
     header_env = check.get("header_env", {})
     if not isinstance(header_env, dict):
         raise PipelineError("header_env must be an object")

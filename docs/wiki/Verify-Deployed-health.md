@@ -12,7 +12,7 @@ A bounded health receipt for the configured HTTP, DNS or TLS checks, without ret
 
 ## Setup and limits
 
-The product selects meaningful assertions and exact targets. A basic successful HTTP response alone does not prove every business flow. Private authenticated probes require the explicit existing credential and trusted branch context. The web-delivery caller can run this check after delivery when `health: true`, using `.ci/health-staging.json` or `.ci/health-production.json` unless `health_config` says otherwise. Passing staging health does not itself authorize a production release.
+The product selects meaningful assertions and exact targets. A basic successful HTTP response alone does not prove every business flow. HTTP checks identify themselves as `shared-ci-health/1`; a site behind edge protection that filters by agent, such as Cloudflare, must let that value through. Private authenticated probes require the explicit existing credential and trusted branch context. The web-delivery caller can run this check after delivery when `health: true`, using `.ci/health-staging.json` or `.ci/health-production.json` unless `health_config` says otherwise. Passing staging health does not itself authorize a production release.
 
 ## Details
 
