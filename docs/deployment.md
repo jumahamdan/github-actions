@@ -73,6 +73,34 @@ Authenticated `promote` selects an existing version from the prior deployment re
 
 The release is a manual decision by the product owner. It is not mechanically bound to the staging health receipt: a green staging check informs that decision but does not authorize or trigger it. The [Cloudflare caller selection](../templates/callers/cloudflare.json) renders this staging and release pair.
 
+#### Adopting it in a product: what the first real run needs
+
+This chain has run end to end on a real product (staging deploy, health, release, rollback). These points were not obvious until then:
+
+- **Default branch.** GitHub starts a manual workflow only if its file exists on the repository's default branch. Make `develop` the default, or the staging workflows cannot be started before anything reaches `main`. `--ref` only chooses which branch's copy runs.
+- **Release needs `main`.** `release.yml` and `rollback.yml` run only from `main`, so the caller workflows and `.ci/` configuration must reach `main` (pull request from `staging`) before the first release. The candidate is still the one built on `staging`.
+- **Secret scanner.** The `ci` and `promotion-checks` recipes need a `binary_manifest` that installs the pinned Gitleaks binary when `.ci/security.json` scans with it; otherwise the security job fails with `Cannot start command: gitleaks`.
+- **Token.** One repository-level `CLOUDFLARE_API_TOKEN` limited to the product's account with Workers Scripts edit was enough to deploy a Worker with static assets, KV, a rate limit and a Durable Object binding, and to create the production Worker on first release.
+- **First release.** The first production deploy creates the Worker; nothing serves it yet. Set Worker secrets, then attach the domain. The release's health job fails until the domain points at the Worker; attach it and re-run the failed jobs. Worker secrets, KV content and domains are outside this workflow.
+- **Health checks behind Cloudflare.** Checks send `User-Agent: shared-ci-health/1`; Browser Integrity Check rejects the default Python agent.
+- **Rollback input.** `rollback.yml` takes the same `candidate` JSON the release used and a `prior_deployment` selector for the release run to return to:
+
+  ```json
+  {
+    "repository": "owner/product",
+    "run_id": "123",
+    "run_attempt": 1,
+    "artifact_name": "delivery-run-123-attempt-1",
+    "run_head_sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "expected_workflow": ".github/workflows/release.yml",
+    "allowed_branches": ["main"],
+    "allowed_events": ["workflow_dispatch"]
+  }
+  ```
+
+  `run_attempt` is a number; a quoted value is refused. Rollback restores the Worker version only, not secrets, KV content or other state.
+- **Plain deploys.** Leave `prior_deployment` at its default for a normal deploy; it is only for `promote`.
+
 The [Vercel example](../examples/deploy-vercel-prebuilt.json) uses `.vercel/output` produced by the pinned project build and `--prebuilt --archive=tgz`. Preserve the Build Output API files, project linkage and intended build environment together. `build_mode: source` instead requires `allow_rebuild: true` and records `provider_rebuild`. Authenticated `promote` obtains the immutable deployment URL and ID from the prior successful receipt, checks the same organization/project, and only targets production. Deployment identity is checked through Vercel's authenticated v13 deployment API before and after promotion; no unsupported `inspect --json` flag is assumed. READY and the exact recorded ID are mandatory. Provider previews/protection and custom environment policy remain project configuration.
 
 Both provider promotions receive `promotion_receipt` as an `AuthenticatedReceipt` returned by `evidence.fetch_receipt`. Plain JSON is refused, and the authenticated object's integrity is rechecked before using it. The receipt must identify the selected retained candidate/source, provider, account/project/worker, and expected source environment. Its authenticated producer must be a push/manual run on `promotion_source_refs`, which defaults to `allowed_refs`; PR evidence cannot authorize promotion. Committed `promotion_source_environment` defaults to the current environment; set it to `staging` and `promotion_source_refs` to `["refs/heads/staging"]` for a staging-to-production Vercel promotion. The destination still must match the job's protected `DEPLOYMENT_ENVIRONMENT` and current allowed branch. Leave future `settings.version_id`/`settings.deployment_url` out of committed configuration; if present, they must exactly equal authenticated runtime selection. The new receipt retains the prior receipt's canonical fingerprint and authenticated run/artifact provenance. The standalone CLI does not accept a raw prior-receipt file as authentication; provider promotion uses the wrapper/API with authenticated transport.

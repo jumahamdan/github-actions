@@ -42,6 +42,7 @@ For library changes, edit the source definitions and regenerate; see [Maintainin
 | Apple, Android and device testing | [Mobile](docs/mobile.md), [stores](docs/stores.md), [Apple bridge](docs/apple-bridge.md) |
 | Stateful operation retries | [Operation state](docs/state.md) |
 | AWS, Firebase, hosting and WordPress | [Deployment adapters](docs/deployment.md) |
+| Cloudflare Workers: staging, health check, release, rollback | [Cloudflare chain and first-adoption notes](docs/deployment.md#cloudflare-staging-check-production) |
 | Docker, registries, Compose and SSH | [Containers](docs/containers.md) |
 | Sentry and Crashlytics | [Monitoring](docs/monitoring.md) |
 | Mock/live AI evaluations and advisory AI review | [AI evaluations](docs/ai-evaluations.md) |
