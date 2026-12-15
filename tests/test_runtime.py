@@ -206,6 +206,14 @@ class RuntimeTests(unittest.TestCase):
             self.execute()
         self.assertEqual(execute.call_args.kwargs, {'require_candidate': False})
 
+    def test_empty_prior_deployment_default_is_a_plain_deploy(self):
+        self.env.update(SHARED_MODULE='deploy', SHARED_PRIOR_DEPLOYMENT='{}')
+        self.write_config({'operation': 'deploy'})
+        with patch('shared_ci.deploy.execute', return_value={'status': 'passed'}) as execute:
+            self.execute()
+        self.assertTrue(execute.call_args.kwargs['require_candidate'])
+        self.assertNotIn('promotion_receipt', execute.call_args.kwargs)
+
     def test_mutating_deploy_requires_candidate_before_provider_call(self):
         self.without_candidate()
         self.env['SHARED_MODULE'] = 'deploy'

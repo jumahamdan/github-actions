@@ -137,7 +137,8 @@ class Invocation:
         self.kwargs, self.refreshes = {}, {}
         self.check_digests = {}
         self.restore = json_input("SHARED_STATE_RESTORE")
-        prior = json_input("SHARED_PRIOR_DEPLOYMENT")
+        # Rendered callers default this manual input to "{}"; an empty object selects nothing.
+        prior = json_input("SHARED_PRIOR_DEPLOYMENT") or None
         refresh = json_input("SHARED_SECURITY_REFRESH", {})
         bridge = json_input("SHARED_APPLE_BRIDGE_SELECTION")
         current = os.environ.get("SHARED_CURRENT_RELEASE", "")
